@@ -1,26 +1,42 @@
+
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Recipe | Recipe Share</title>
-  <link rel="stylesheet" href="/css/styles.css">
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Recipe | Recipe Share</title>
+
+    <link rel="stylesheet" href="/css/styles.css">
 </head>
 <body>
-<header class="magazine-site-header"><div class="magazine-site-header-inner"><a href="/" class="magazine-site-brand">RecipeShare.</a><nav aria-label="Main navigation"><a href="/">Home</a><a href="/search.html">Explore Recipes</a><a href="/submit.html">Share a Recipe</a><a href="/login.html">Log In</a><a href="/signup.html">Sign Up</a></nav></div></header>
-<header class="site-header">
-  <a class="brand" href="/">Recipe Share</a>
-  <nav aria-label="Main">
-    <a href="/">Home</a>
-    <a href="/search.html" aria-current="page">Search</a>
-    <a href="/login.html">Login</a>
-    <a href="/signup.html">Sign Up</a>
-  </nav>
+
+<header class="site-header magazine-header">
+    <a class="brand" href="/">Recipe<span>Share.</span></a>
+
+    <nav aria-label="Main navigation">
+        <a href="/">Home</a>
+        <a href="/search.html">Explore Recipes</a>
+        <a href="/submit.html">Share a Recipe</a>
+        <a href="/profile.html">My Profile</a>
+    </nav>
 </header>
-  <main>
-    <a class="back" href="/search.html">&larr; Back to search</a>
-    <div id="recipe" aria-live="polite"></div>
-  </main>
+
+<main class="recipe-detail-main">
+    <a class="back" href="/search.html">
+        &larr; Back to recipes
+    </a>
+
+    <div id="recipe" aria-live="polite">
+        <p class="status">Loading recipe...</p>
+    </div>
+</main>
+
+<footer class="magazine-footer">
+    <p>Recipe<span>Share.</span></p>
+    <p>Made for people who love good food.</p>
+</footer>
+
 <script type="module" src="/js/recipe.js"></script>
+
 </body>
 </html>

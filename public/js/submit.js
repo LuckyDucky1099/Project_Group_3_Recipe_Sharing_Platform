@@ -1,87 +1,296 @@
 
 const form = document.getElementById('recipe-form');
 const statusMessage = document.getElementById('form-status');
+const submitButton = form.querySelector('button[type="submit"]');
+const photoInput = document.getElementById('photo');
 
-form.addEventListener('submit', async (event) => {
-  event.preventDefault();
+const editId = new URLSearchParams(location.search).get('edit');
+const isEditing = editId !== null;
 
-  if (!form.reportValidity()) {
-    return;
-  }
+let existingImage = null;
+let previewUrl = null;
+let editReady = !isEditing;
 
-  const submitButton = form.querySelector('button[type="submit"]');
+function showStatus(message, error = false) {
+    statusMessage.textContent = message;
+    statusMessage.className = error ? 'status error' : 'status';
+}
 
-  const ingredients = document.getElementById('ingredients').value
-    .split(/\r?\n/)
-    .map(item => item.trim())
-    .filter(Boolean);
+// Image preview
+const previewContainer = document.createElement('div');
+previewContainer.className = 'photo-preview-container';
+previewContainer.hidden = true;
 
-  const instructions = document.getElementById('instructions').value
-    .split(/\r?\n/)
-    .map(step => step.trim())
-    .filter(Boolean);
+const previewImage = document.createElement('img');
+previewImage.id = 'photo-preview';
+previewImage.alt = 'Recipe photo preview';
 
-  const dietaryTags = Array.from(
-    document.querySelectorAll('input[name="dietaryTags"]:checked')
-  ).map(input => input.value);
+const removeButton = document.createElement('button');
+removeButton.type = 'button';
+removeButton.className = 'magazine-reset-button';
+removeButton.textContent = 'Remove Selected Photo';
 
-  if (ingredients.length === 0 || instructions.length === 0) {
-    statusMessage.textContent = 'Please enter ingredients and cooking instructions.';
-    statusMessage.className = 'status error';
-    return;
-  }
+previewContainer.append(previewImage, removeButton);
+photoInput.parentElement.append(previewContainer);
 
-  const photo = document.getElementById('photo').files[0];
+function showPreview(source) {
+    previewContainer.hidden = !source;
 
-  if (photo && !photo.type.startsWith('image/')) {
-    statusMessage.textContent = 'Please select a valid image file.';
-    statusMessage.className = 'status error';
-    return;
-  }
+    if (source) {
+        previewImage.src = source;
+    } else {
+        previewImage.removeAttribute('src');
+    }
+}
 
-  const recipe = {
-    title: document.getElementById('title').value.trim(),
-    description: document.getElementById('description').value.trim(),
-    cuisine: document.getElementById('cuisine').value,
-    meal_type: document.getElementById('mealType').value,
-    ingredients,
-    instructions: instructions.join('\n'),
-    cook_time_minutes: Number(document.getElementById('cookTime').value),
-    difficulty: document.getElementById('difficulty').value,
-    servings: Number(document.getElementById('servings').value),
-    dietary_tags: dietaryTags
-  };
-
-  submitButton.disabled = true;
-  statusMessage.textContent = 'Submitting recipe...';
-  statusMessage.className = 'status';
-
-  try {
-    const response = await fetch('/api/recipes', {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json'
-      },
-      credentials: 'same-origin',
-      body: JSON.stringify(recipe)
-    });
-
-    const result = await response.json().catch(() => ({}));
-
-    if (!response.ok) {
-      throw new Error(
-        result.error || `Recipe submission failed (${response.status}).`
-      );
+function clearPreview() {
+    if (previewUrl) {
+        URL.revokeObjectURL(previewUrl);
+        previewUrl = null;
     }
 
-    statusMessage.textContent = 'Your recipe was submitted successfully!';
-    statusMessage.className = 'status';
-    form.reset();
+    photoInput.value = '';
+    showPreview(existingImage);
+}
 
-  } catch (error) {
-    statusMessage.textContent = error.message;
-    statusMessage.className = 'status error';
-  } finally {
-    submitButton.disabled = false;
-  }
+photoInput.addEventListener('change', () => {
+    const file = photoInput.files[0];
+
+    if (previewUrl) {
+        URL.revokeObjectURL(previewUrl);
+        previewUrl = null;
+    }
+
+    if (!file) {
+        clearPreview();
+        return;
+    }
+
+    const allowedTypes = [
+        'image/jpeg',
+        'image/png',
+        'image/webp'
+    ];
+
+    if (!allowedTypes.includes(file.type)) {
+        clearPreview();
+        showStatus('Please select a JPG, PNG, or WebP image.', true);
+        return;
+    }
+
+    if (file.size > 5 * 1024 * 1024) {
+        clearPreview();
+        showStatus('Please select an image under 5 MB.', true);
+        return;
+    }
+
+    previewUrl = URL.createObjectURL(file);
+    showPreview(previewUrl);
+    showStatus('Image preview ready. Permanent uploading is not yet available.');
 });
+
+removeButton.addEventListener('click', () => {
+    clearPreview();
+    showStatus('');
+});
+
+form.addEventListener('reset', () => {
+    clearPreview();
+    showStatus('');
+});
+
+// Load existing recipe for editing
+async function loadRecipe() {
+    submitButton.disabled = true;
+    submitButton.textContent = 'Save Changes';
+
+    document.title = 'Edit Recipe | Recipe Share';
+    document.querySelector('.submission-intro h1').textContent =
+        'Edit your recipe.';
+
+    document.querySelector('.submission-intro > p:last-child').textContent =
+        'Update your recipe details and save your changes.';
+
+    const resetButton = form.querySelector('button[type="reset"]');
+    resetButton.type = 'button';
+    resetButton.textContent = 'Cancel Editing';
+
+    resetButton.addEventListener('click', () => {
+        location.href = `/recipe.html?id=${encodeURIComponent(editId)}`;
+    });
+
+    try {
+        if (!/^\d+$/.test(editId)) {
+            throw new Error('Invalid recipe ID.');
+        }
+
+        const accountResponse = await fetch('/api/auth/me');
+        const account = await accountResponse.json();
+
+        if (!accountResponse.ok || !account.user) {
+            throw new Error('Please log in to edit your recipe.');
+        }
+
+        const response = await fetch(`/api/recipes/${editId}`);
+
+        if (!response.ok) {
+            throw new Error('Unable to load this recipe.');
+        }
+
+        const recipe = await response.json();
+
+        if (account.user.username !== recipe.author) {
+            throw new Error('You can only edit your own recipes.');
+        }
+
+        document.getElementById('title').value = recipe.title || '';
+        document.getElementById('description').value = recipe.description || '';
+        document.getElementById('cuisine').value = recipe.cuisine || '';
+        document.getElementById('mealType').value = recipe.meal_type || '';
+        document.getElementById('cookTime').value = recipe.cook_time_minutes || '';
+        document.getElementById('servings').value = recipe.servings || '';
+        document.getElementById('difficulty').value = recipe.difficulty || '';
+
+        document.getElementById('ingredients').value =
+            (recipe.ingredients || [])
+                .map(item => item.quantity
+                    ? `${item.name} | ${item.quantity}`
+                    : item.name)
+                .join('\n');
+
+        document.getElementById('instructions').value =
+            (recipe.steps || []).join('\n');
+
+        document.querySelectorAll('input[name="dietaryTags"]')
+            .forEach(input => {
+                input.checked =
+                    (recipe.dietary_tags || []).includes(input.value);
+            });
+
+        existingImage = recipe.image_url || null;
+        showPreview(existingImage);
+
+        editReady = true;
+        submitButton.disabled = false;
+
+        showStatus('Recipe loaded successfully.');
+
+    } catch (error) {
+        showStatus(error.message, true);
+    }
+}
+
+// Submit or update recipe
+form.addEventListener('submit', async event => {
+    event.preventDefault();
+
+    if (!editReady || !form.reportValidity()) return;
+
+    const ingredients = document.getElementById('ingredients').value
+        .split(/\r?\n/)
+        .map(line => line.trim())
+        .filter(Boolean)
+        .map(line => {
+            const [name, ...quantity] = line.split('|');
+
+            return {
+                name: name.trim(),
+                quantity: quantity.join('|').trim()
+            };
+        });
+
+    const instructions = document.getElementById('instructions').value
+        .split(/\r?\n/)
+        .map(line => line.trim())
+        .filter(Boolean);
+
+    const dietaryTags = Array.from(
+        document.querySelectorAll('input[name="dietaryTags"]:checked')
+    ).map(input => input.value);
+
+    const recipe = {
+        title: document.getElementById('title').value.trim(),
+        description: document.getElementById('description').value.trim(),
+        cuisine: document.getElementById('cuisine').value,
+        meal_type: document.getElementById('mealType').value,
+        ingredients,
+        instructions: instructions.join('\n'),
+        cook_time_minutes: Number(
+            document.getElementById('cookTime').value
+        ),
+        difficulty: document.getElementById('difficulty').value,
+        servings: Number(
+            document.getElementById('servings').value
+        ),
+        dietary_tags: dietaryTags,
+        image_url: existingImage
+    };
+
+    if (!recipe.title || !recipe.description) {
+        showStatus('Please enter a recipe name and description.', true);
+        return;
+    }
+
+    if (!ingredients.length ||
+        ingredients.some(item => !item.name) ||
+        !instructions.length) {
+        showStatus('Please enter valid ingredients and instructions.', true);
+        return;
+    }
+
+    submitButton.disabled = true;
+
+    showStatus(
+        isEditing ? 'Saving changes...' : 'Publishing recipe...'
+    );
+
+    try {
+        const accountResponse = await fetch('/api/auth/me');
+        const account = await accountResponse.json();
+
+        if (!accountResponse.ok || !account.user) {
+            throw new Error('Please log in before submitting a recipe.');
+        }
+
+        const endpoint = isEditing
+            ? `/api/recipes/${editId}`
+            : '/api/recipes';
+
+        const response = await fetch(endpoint, {
+            method: isEditing ? 'PUT' : 'POST',
+            headers: {
+                'Content-Type': 'application/json'
+            },
+            credentials: 'same-origin',
+            body: JSON.stringify(recipe)
+        });
+
+        const result = await response.json().catch(() => ({}));
+
+        if (!response.ok) {
+            if (isEditing && [404, 405].includes(response.status)) {
+                throw new Error('Recipe saving is not available yet.');
+            }
+
+            throw new Error(
+                result.error || 'Unable to save recipe.'
+            );
+        }
+
+        if (isEditing) {
+            location.href = `/recipe.html?id=${editId}`;
+        } else {
+            form.reset();
+            showStatus('Your recipe was published successfully!');
+        }
+
+    } catch (error) {
+        showStatus(error.message, true);
+    } finally {
+        submitButton.disabled = false;
+    }
+});
+
+if (isEditing) {
+    loadRecipe();
+}

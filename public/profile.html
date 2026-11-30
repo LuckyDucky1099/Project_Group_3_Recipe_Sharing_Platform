@@ -1,0 +1,132 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>My Profile | Recipe Share</title>
+
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Playfair+Display:wght@500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="/css/styles.css">
+</head>
+
+<body>
+
+<header class="site-header magazine-header">
+    <a class="brand" href="/">Recipe<span>Share.</span></a>
+
+    <nav aria-label="Main navigation">
+        <a href="/">Home</a>
+        <a href="/search.html">Explore Recipes</a>
+        <a href="/submit.html">Share a Recipe</a>
+        <a href="/profile.html" aria-current="page">My Profile</a>
+        <a href="/api/auth/logout" id="logout-link" hidden>Log Out</a>
+    </nav>
+</header>
+
+<main class="profile-main">
+
+    <section class="profile-hero">
+
+        <div class="profile-avatar" id="profile-avatar" aria-hidden="true">
+            ?
+        </div>
+
+        <div class="profile-intro">
+            <p class="eyebrow">YOUR PERSONAL KITCHEN</p>
+            <h1 id="profile-name">My Profile</h1>
+            <p id="profile-description">
+                Manage your recipes and keep your favorite dishes in one place.
+            </p>
+        </div>
+
+        <a href="/submit.html" class="magazine-button">
+            Share a Recipe
+        </a>
+
+    </section>
+
+    <p id="profile-status" class="status" role="status" aria-live="polite">
+        Loading your profile...
+    </p>
+
+    <section id="profile-login" class="panel" hidden>
+        <h2>Welcome to Recipe Share</h2>
+        <p>Log in to view your recipes and saved collections.</p>
+        <a href="/login.html" class="magazine-button">Log In</a>
+        <a href="/signup.html" class="magazine-text-link">Create an Account</a>
+    </section>
+
+    <div id="profile-content" hidden>
+
+        <section class="profile-stats" aria-label="Profile statistics">
+
+            <div class="profile-stat">
+                <strong id="uploaded-count">—</strong>
+                <span>Shared Recipes</span>
+            </div>
+
+            <div class="profile-stat">
+                <strong id="saved-count">—</strong>
+                <span>Saved Recipes</span>
+            </div>
+
+        </section>
+
+        <section class="profile-section">
+
+            <div class="section-heading">
+                <div>
+                    <p class="eyebrow">MADE BY YOU</p>
+                    <h2>My Recipes</h2>
+                    <p>View and edit the recipes you've shared.</p>
+                </div>
+
+                <a href="/submit.html" class="magazine-text-link">
+                    Add a Recipe
+                </a>
+            </div>
+
+            <div id="uploaded-recipes" class="profile-recipe-grid"
+                 aria-live="polite">
+                <p class="status">Loading recipes...</p>
+            </div>
+
+        </section>
+
+        <section class="profile-section">
+
+            <div class="section-heading">
+                <div>
+                    <p class="eyebrow">KEEP YOUR FAVORITES CLOSE</p>
+                    <h2>Saved Collection</h2>
+                    <p>Recipes you've saved for another day.</p>
+                </div>
+
+                <a href="/search.html" class="magazine-text-link">
+                    Discover More
+                </a>
+            </div>
+
+            <div id="saved-recipes" class="profile-recipe-grid"
+                 aria-live="polite">
+                <p class="status">Loading saved recipes...</p>
+            </div>
+
+        </section>
+
+    </div>
+
+</main>
+
+<footer class="magazine-footer">
+    <p>Recipe<span>Share.</span></p>
+    <p>Made for people who love good food.</p>
+</footer>
+
+<script type="module" src="/js/profile.js"></script>
+
+</body>
+</html>
