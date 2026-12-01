@@ -41,4 +41,8 @@ module.exports = [
     description: 'Individual chocolate cakes with a warm, flowing center.',
     ingredients: [['Dark chocolate','4 oz'],['Butter','1/2 cup'],['Eggs','2 whole + 2 yolks'],['Powdered sugar','1/2 cup'],['All-purpose flour','2 tbsp']],
     steps: ['Heat the oven to 425°F and butter four ramekins.','Melt the chocolate and butter together and let cool slightly.','Whisk in the sugar, eggs, and yolks, then fold in the flour.','Divide into the ramekins and bake 12 minutes, until the edges are set and the center jiggles.','Rest 1 minute, then invert onto plates.'] },
+  { title: 'Beef Bourguignon', cuisine: 'French', meal_type: 'Dinner', cook_time_minutes: 180, difficulty: 'Hard', dietary_tags: [],
+    description: 'Beef slowly braised in red wine with bacon, mushrooms, and pearl onions.',
+    ingredients: [['Beef chuck','3 lb'],['Bacon','6 oz'],['Red wine','3 cups'],['Carrots','3'],['Pearl onions','1 cup'],['Mushrooms','8 oz'],['Garlic','3 cloves'],['Tomato paste','2 tbsp']],
+    steps: ['Cut the beef into large cubes, pat dry, and season well.','Render the bacon, then brown the beef in batches and set aside.','Cook the carrots and garlic, stir in the tomato paste, then add the wine and scrape up the browned bits.','Return the beef and bacon to the pot, cover, and braise in a 325°F oven for 2 hours.','Sauté the mushrooms and pearl onions separately, add them for the last 20 minutes, and serve.'] },
 ];

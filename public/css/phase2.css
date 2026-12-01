@@ -1,0 +1,47 @@
+/* ===== Phase 2 (Brenden Cabrera): filters, autocomplete, stars, comments and replies ===== */
+[hidden]{display:none!important}
+.sr-only{position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
+.link-btn{background:none;border:0;padding:.2rem .1rem;color:var(--accent-dark);font:inherit;font-weight:600;text-decoration:underline;cursor:pointer}
+.link-btn.danger{color:#b91c1c}
+.status.inline{margin:.25rem 0 0;min-height:0}
+
+/* search form */
+.search-panel .field{position:relative}
+.dietary-hint{margin:0}
+
+/* autocomplete */
+.suggestions{position:absolute;top:100%;left:0;right:0;z-index:20;margin:.15rem 0 0;padding:.25rem;list-style:none;background:#fff;border:1px solid #cdbfb2;border-radius:8px;box-shadow:0 8px 20px rgba(60,30,10,.15);max-height:15rem;overflow:auto}
+.suggestions li{padding:.45rem .6rem;border-radius:6px;cursor:pointer;font-size:.95rem}
+.suggestions li:hover,.suggestions li[aria-selected="true"]{background:#fff1e6}
+
+/* stars */
+.stars{position:relative;display:inline-block;white-space:nowrap;line-height:0;vertical-align:middle}
+.stars svg{width:1.05em;height:1.05em;fill:currentColor}
+.stars-base{color:#ddd3c8}
+.stars-fill{position:absolute;left:0;top:0;overflow:hidden;color:#f59e0b;white-space:nowrap}
+.rating-line{display:flex;align-items:center;gap:.4rem}
+.head-rating{display:flex;align-items:center;gap:.5rem;margin:.9rem 0 0;color:var(--muted);font-size:.95rem}
+.head-rating .stars{font-size:1.15rem}
+.rating-summary{display:flex;align-items:center;flex-wrap:wrap;gap:.6rem;margin:0 0 .5rem}
+.rating-summary .stars{font-size:1.5rem}
+.star-input{display:flex;flex-direction:row-reverse;justify-content:flex-end;gap:.15rem;border:0;margin:.25rem 0 .5rem;padding:0}
+.star-input input{position:absolute;opacity:0;pointer-events:none}
+.star-input label{cursor:pointer;line-height:0;color:#ddd3c8;padding:.1rem}
+.star-input label svg{width:2rem;height:2rem;fill:currentColor}
+.star-input input:checked ~ label,.star-input label:hover,.star-input label:hover ~ label{color:#f59e0b}
+.star-input input:focus-visible + label{outline:3px solid #fdba74;outline-offset:2px;border-radius:6px}
+
+/* comments and replies */
+.comment-form{margin:0 0 1rem}
+.comment-form textarea{font:inherit;width:100%;padding:.6rem .75rem;border:1px solid #cdbfb2;border-radius:8px;resize:vertical}
+.comment-form textarea:focus-visible{outline:3px solid #fdba74;outline-offset:2px}
+.comment-form-row{display:flex;align-items:center;gap:.6rem;margin-top:.5rem}
+.comment{padding:.85rem 0;border-top:1px solid var(--line)}
+.comment:first-child{border-top:0}
+.comment header{display:flex;gap:.6rem;align-items:baseline}
+.comment time{color:var(--muted);font-size:.85rem}
+.comment-body{margin:.3rem 0;white-space:pre-wrap;overflow-wrap:anywhere}
+.comment-actions{display:flex;gap:1rem;font-size:.9rem}
+.reply-box{margin-top:.5rem}
+.replies{margin:.5rem 0 0 1rem;padding-left:1rem;border-left:3px solid var(--line)}
+.comment.reply{border-top:0;padding:.5rem 0}

@@ -1,4 +1,4 @@
-// Brenden Cabrera & Jasper Careless - Phase 1 & Phase 2: recipe list, create, edit, delete, ratings, and comments.
+// Brenden Cabrera & Jasper Careless - Phase 1 & Phase 2 (replies on comments: Brenden): recipe list, create, edit, delete, ratings, and comments.
 const express = require('express');
 const pool = require('../db');
 const { requireAuth } = require('../middleware/auth');
@@ -141,11 +141,11 @@ router.get('/:id', async (req, res, next) => {
     );
 
     const comments = await pool.query(
-      `SELECT c.id, c.body, c.created_at, c.user_id, u.username AS author
+      `SELECT c.id, c.body, c.created_at, c.user_id, c.parent_id, u.username AS author
          FROM recipe_comments c
          JOIN users u ON u.id = c.user_id
         WHERE c.recipe_id = $1
-        ORDER BY c.created_at DESC`,
+        ORDER BY c.created_at DESC, c.id DESC`,
       [id]
     );
 
@@ -359,17 +359,38 @@ router.post('/:id/comments', requireAuth, async (req, res, next) => {
     if (!body) {
       return res.status(400).json({ error: 'Comment cannot be empty.' });
     }
+    if (body.length > 1000) {
+      return res.status(400).json({ error: 'Comments can be at most 1000 characters.' });
+    }
 
     const recipeCheck = await pool.query('SELECT id FROM recipes WHERE id = $1', [id]);
     if (recipeCheck.rows.length === 0) {
       return res.status(404).json({ error: 'Recipe not found' });
     }
 
+    // Optional reply: parentId must be a comment on this same recipe. Replies are one level deep,
+    // so a reply to a reply is attached to the top-level comment.
+    let parentId = null;
+    if (req.body.parentId !== undefined && req.body.parentId !== null) {
+      const raw = String(req.body.parentId);
+      if (!/^\d+$/.test(raw) || Number(raw) < 1 || Number(raw) > MAX_INT4) {
+        return res.status(400).json({ error: 'Invalid parent comment.' });
+      }
+      const parent = await pool.query(
+        'SELECT id, parent_id FROM recipe_comments WHERE id = $1 AND recipe_id = $2',
+        [Number(raw), id]
+      );
+      if (parent.rows.length === 0) {
+        return res.status(404).json({ error: 'The comment you are replying to was not found.' });
+      }
+      parentId = parent.rows[0].parent_id || parent.rows[0].id;
+    }
+
     const inserted = await pool.query(
-      `INSERT INTO recipe_comments (recipe_id, user_id, body)
-       VALUES ($1, $2, $3)
-       RETURNING id, body, created_at, user_id`,
-      [id, req.session.userId, body]
+      `INSERT INTO recipe_comments (recipe_id, user_id, body, parent_id)
+       VALUES ($1, $2, $3, $4)
+       RETURNING id, body, created_at, user_id, parent_id`,
+      [id, req.session.userId, body, parentId]
     );
 
     const userResult = await pool.query('SELECT username FROM users WHERE id = $1', [req.session.userId]);

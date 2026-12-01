@@ -71,3 +71,8 @@ CREATE TABLE IF NOT EXISTS saved_recipes (
   saved_at   TIMESTAMPTZ NOT NULL DEFAULT NOW(),
   PRIMARY KEY (user_id, recipe_id)
 );
+
+-- Phase 2 (Brenden Cabrera): replies. A reply points at the comment it answers; deleting a comment deletes its replies.
+ALTER TABLE recipe_comments
+  ADD COLUMN IF NOT EXISTS parent_id INT REFERENCES recipe_comments(id) ON DELETE CASCADE;
+CREATE INDEX IF NOT EXISTS idx_comments_recipe ON recipe_comments (recipe_id, created_at);

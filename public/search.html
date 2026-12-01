@@ -11,6 +11,7 @@
 <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Playfair+Display:wght@500;600;700&display=swap" rel="stylesheet">
 
 <link rel="stylesheet" href="/css/styles.css">
+<link rel="stylesheet" href="/css/phase2.css">
 
 <style>
 .account-nav {
@@ -80,7 +81,7 @@ alt="Freshly prepared food">
 <div class="explore-section-heading">
 <p class="eyebrow">EXPLORE THE COLLECTION</p>
 <h2>Find a recipe you'll love</h2>
-<p>Search by name, ingredients, cuisine, or meal type.</p>
+<p>Search by name, ingredients, cuisine, meal type, dietary needs, time, difficulty, or rating.</p>
 </div>
 
 <form id="search-form" class="search-panel magazine-search-panel" role="search">
@@ -97,14 +98,15 @@ autocomplete="off">
 </div>
 
 <div class="field">
-<label for="ingredient">Ingredient</label>
+<label for="ingredient">Ingredients</label>
 <input
 id="ingredient"
 name="ingredient"
 type="text"
-maxlength="100"
-placeholder="e.g. garlic, chicken, tomatoes"
+maxlength="200"
+placeholder="e.g. garlic, olive oil"
 autocomplete="off">
+<span class="field-hint">Separate with commas. Recipes must contain all of them.</span>
 </div>
 
 <div class="field">
@@ -119,6 +121,52 @@ autocomplete="off">
 <p class="explore-filter-hint">Choose the type of meal you're looking for.</p>
 <div id="meal-types" class="chips"></div>
 </fieldset>
+
+<fieldset class="field field--wide">
+<legend>Dietary Needs</legend>
+<div id="dietary" class="chips"></div>
+</fieldset>
+
+<div class="field">
+<label for="maxTime">Total Time</label>
+<select id="maxTime" name="maxTime">
+<option value="">Any amount of time</option>
+<option value="15">15 minutes or less</option>
+<option value="30">30 minutes or less</option>
+<option value="45">45 minutes or less</option>
+<option value="60">1 hour or less</option>
+<option value="120">2 hours or less</option>
+</select>
+</div>
+
+<div class="field">
+<label for="difficulty">Difficulty</label>
+<select id="difficulty" name="difficulty">
+<option value="">Any difficulty</option>
+<option value="Easy">Easy</option>
+<option value="Medium">Medium</option>
+<option value="Hard">Hard</option>
+</select>
+</div>
+
+<div class="field">
+<label for="minRating">Minimum Rating</label>
+<select id="minRating" name="minRating">
+<option value="">Any rating</option>
+<option value="4.5">4.5 stars &amp; up</option>
+<option value="4">4 stars &amp; up</option>
+<option value="3">3 stars &amp; up</option>
+</select>
+</div>
+
+<div class="field">
+<label for="sort">Sort By</label>
+<select id="sort" name="sort">
+<option value="newest">Newest first</option>
+<option value="rating">Highest rated</option>
+<option value="time">Quickest first</option>
+</select>
+</div>
 
 <div class="actions explore-actions">
 <button type="submit" class="explore-search-button">Search Recipes</button>

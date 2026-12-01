@@ -2,6 +2,7 @@
 // Phase 2: Responsive layout and community sections - Luey Diaz
 
 import { el, formatTime, mealClass, getJson } from './common.js';
+import { starRow, starInput, ratingText } from './stars.js';
 
 const root = document.getElementById('recipe');
 
@@ -55,6 +56,8 @@ function render(r, currentUser) {
                         el('li', { class: 'tag diet' }, tag)
                     )
                 ),
+
+                el('div', { class: 'head-rating', id: 'head-rating' }),
 
                 el('p', { class: 'meta' },
                     `Shared by ${r.author}`
@@ -196,15 +199,20 @@ function setupActions(recipe, currentUser) {
 function setupRatings(recipe, currentUser) {
     const summaryDiv = document.getElementById('rating-summary');
     const controlsDiv = document.getElementById('rating-controls');
+    const headDiv = document.getElementById('head-rating');
 
+    // Shows the average as stars plus text, in the page header and in the ratings section.
     function updateSummary(avg, count) {
+        const stars = () => starRow(count ? avg : null);
         summaryDiv.replaceChildren(
-            el('p', { class: 'status' },
-                count > 0
-                    ? `Average Rating: ${avg} / 5 (${count} rating${count === 1 ? '' : 's'})`
-                    : 'No ratings yet.'
+            el('div', { class: 'rating-summary' },
+                stars(),
+                el('span', {}, count > 0
+                    ? `${avg.toFixed(1)} out of 5 (${count} rating${count === 1 ? '' : 's'})`
+                    : 'No ratings yet.')
             )
         );
+        headDiv.replaceChildren(stars(), el('span', {}, ratingText(avg, count)));
     }
 
     updateSummary(recipe.average_rating, recipe.rating_count);
@@ -216,80 +224,164 @@ function setupRatings(recipe, currentUser) {
         return;
     }
 
-    let currentRating = recipe.user_rating;
-    const buttons = [1, 2, 3, 4, 5].map(num => {
-        const btn = el(
-            'button',
-            {
-                type: 'button',
-                class: currentRating === num ? 'magazine-submit-button' : 'magazine-reset-button'
-            },
-            `${num} Star${num === 1 ? '' : 's'}`
-        );
+    const message = el('p', { class: 'status inline', role: 'status', 'aria-live': 'polite' },
+        recipe.user_rating ? `You rated this ${recipe.user_rating} out of 5. Pick a different star to change it.` : '');
 
-        btn.addEventListener('click', async () => {
-            const res = await fetch(`/api/recipes/${recipe.id}/rating`, {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                credentials: 'same-origin',
-                body: JSON.stringify({ rating: num })
-            });
-            if (res.ok) {
-                const data = await res.json();
-                currentRating = data.user_rating;
-                updateSummary(data.average_rating, data.rating_count);
-                buttons.forEach((b, idx) => {
-                    b.className = (idx + 1 === currentRating)
-                        ? 'magazine-submit-button'
-                        : 'magazine-reset-button';
+    const stars = starInput({
+        name: 'my-rating',
+        value: recipe.user_rating,
+        onChange: async num => {
+            message.classList.remove('error');
+            message.textContent = 'Saving...';
+            try {
+                const res = await fetch(`/api/recipes/${recipe.id}/rating`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    credentials: 'same-origin',
+                    body: JSON.stringify({ rating: num })
                 });
+                const data = await res.json().catch(() => ({}));
+                if (!res.ok) throw new Error(data.error || 'Could not save your rating.');
+                updateSummary(data.average_rating, data.rating_count);
+                message.textContent = `Thanks! You rated this ${data.user_rating} out of 5.`;
+            } catch (err) {
+                message.classList.add('error');
+                message.textContent = err.message;
             }
-        });
-
-        return btn;
+        }
     });
 
-    controlsDiv.replaceChildren(...buttons);
+    controlsDiv.replaceChildren(
+        el('p', {}, recipe.user_rating ? 'Your rating' : 'Rate this recipe'),
+        stars,
+        message
+    );
 }
 
 function setupComments(recipe, currentUser) {
     const controlsDiv = document.getElementById('comment-controls');
     const listDiv = document.getElementById('comment-list');
     let comments = recipe.comments || [];
+    let replyingTo = null;   // id of the top-level comment whose reply box is open
+
+    async function send(body, parentId) {
+        const res = await fetch(`/api/recipes/${recipe.id}/comments`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            credentials: 'same-origin',
+            body: JSON.stringify(parentId ? { body, parentId } : { body })
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(data.error || 'Could not post your comment.');
+        return data;
+    }
+
+    // A textarea + button. onSubmit(body) must resolve on success; errors are shown under the box.
+    function commentForm({ placeholder, label, onSubmit, onCancel }) {
+        const input = el('textarea', {
+            rows: '3',
+            maxlength: '1000',
+            placeholder,
+            'aria-label': placeholder,
+            required: true
+        });
+        const submitBtn = el('button', { type: 'submit', class: 'magazine-submit-button' }, label);
+        const error = el('p', { class: 'status error inline', role: 'alert' });
+        const row = el('div', { class: 'comment-form-row' }, submitBtn);
+        if (onCancel) {
+            const cancel = el('button', { type: 'button', class: 'magazine-reset-button' }, 'Cancel');
+            cancel.addEventListener('click', onCancel);
+            row.append(cancel);
+        }
+        const form = el('form', { class: 'comment-form' }, input, row, error);
+        form.addEventListener('submit', async e => {
+            e.preventDefault();
+            const body = input.value.trim();
+            if (!body) return;
+            submitBtn.disabled = true;
+            error.textContent = '';
+            try {
+                await onSubmit(body);
+                input.value = '';
+            } catch (err) {
+                error.textContent = err.message;
+            } finally {
+                submitBtn.disabled = false;
+            }
+        });
+        return form;
+    }
+
+    function renderComment(c, isReply) {
+        const mine = currentUser && currentUser.id === c.user_id;
+        const actions = el('div', { class: 'comment-actions' });
+
+        if (currentUser && !isReply) {
+            const replyBtn = el('button', { type: 'button', class: 'link-btn' }, 'Reply');
+            replyBtn.addEventListener('click', () => {
+                replyingTo = replyingTo === c.id ? null : c.id;
+                renderCommentList();
+            });
+            actions.append(replyBtn);
+        }
+        if (mine) {
+            const deleteBtn = el('button', { type: 'button', class: 'link-btn danger' }, 'Delete');
+            deleteBtn.addEventListener('click', async () => {
+                const res = await fetch(`/api/recipes/${recipe.id}/comments/${c.id}`, {
+                    method: 'DELETE',
+                    credentials: 'same-origin'
+                });
+                if (res.ok) {
+                    // Deleting a comment also deletes its replies (the database does the same).
+                    comments = comments.filter(item => item.id !== c.id && item.parent_id !== c.id);
+                    renderCommentList();
+                }
+            });
+            actions.append(deleteBtn);
+        }
+
+        return el('div', { class: isReply ? 'comment reply' : 'comment' },
+            el('header', {},
+                el('strong', {}, c.author),
+                el('time', { datetime: c.created_at }, new Date(c.created_at).toLocaleDateString())
+            ),
+            el('p', { class: 'comment-body' }, c.body),
+            actions
+        );
+    }
 
     function renderCommentList() {
         if (!comments.length) {
-            listDiv.replaceChildren(
-                el('p', { class: 'status' }, 'No comments yet.')
-            );
+            listDiv.replaceChildren(el('p', { class: 'status' }, 'No comments yet.'));
             return;
         }
 
+        const top = comments.filter(c => !c.parent_id);
+        const repliesOf = id => comments
+            .filter(c => c.parent_id === id)
+            .sort((a, b) => new Date(a.created_at) - new Date(b.created_at) || a.id - b.id);
+
         listDiv.replaceChildren(
-            ...comments.map(c => {
-                const canDelete = currentUser && currentUser.id === c.user_id;
-                const deleteBtn = canDelete
-                    ? el('button', { type: 'button', class: 'magazine-reset-button' }, 'Delete')
-                    : null;
-
-                if (deleteBtn) {
-                    deleteBtn.addEventListener('click', async () => {
-                        const res = await fetch(`/api/recipes/${recipe.id}/comments/${c.id}`, {
-                            method: 'DELETE',
-                            credentials: 'same-origin'
-                        });
-                        if (res.ok) {
-                            comments = comments.filter(item => item.id !== c.id);
-                            renderCommentList();
-                        }
-                    });
+            ...top.map(c => {
+                const node = renderComment(c, false);
+                const replies = repliesOf(c.id);
+                if (replies.length) {
+                    node.append(el('div', { class: 'replies' }, replies.map(r => renderComment(r, true))));
                 }
-
-                return el('div', { class: 'panel' },
-                    el('p', {}, el('strong', {}, c.author)),
-                    el('p', {}, c.body),
-                    deleteBtn
-                );
+                if (currentUser && replyingTo === c.id) {
+                    node.append(el('div', { class: 'reply-box' },
+                        commentForm({
+                            placeholder: `Reply to ${c.author}...`,
+                            label: 'Post Reply',
+                            onCancel: () => { replyingTo = null; renderCommentList(); },
+                            onSubmit: async body => {
+                                comments.push(await send(body, c.id));
+                                replyingTo = null;
+                                renderCommentList();
+                            }
+                        })));
+                }
+                return node;
             })
         );
     }
@@ -303,39 +395,14 @@ function setupComments(recipe, currentUser) {
         return;
     }
 
-    const input = el('textarea', {
-        rows: '3',
+    controlsDiv.replaceChildren(commentForm({
         placeholder: 'Write your comment...',
-        required: true
-    });
-    const submitBtn = el('button', {
-        type: 'submit',
-        class: 'magazine-submit-button'
-    }, 'Post Comment');
-
-    const form = el('form', {}, input, submitBtn);
-
-    form.addEventListener('submit', async e => {
-        e.preventDefault();
-        const body = input.value.trim();
-        if (!body) return;
-
-        const res = await fetch(`/api/recipes/${recipe.id}/comments`, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            credentials: 'same-origin',
-            body: JSON.stringify({ body })
-        });
-
-        if (res.ok) {
-            const newComment = await res.json();
-            comments.unshift(newComment);
-            input.value = '';
+        label: 'Post Comment',
+        onSubmit: async body => {
+            comments.unshift(await send(body, null));
             renderCommentList();
         }
-    });
-
-    controlsDiv.replaceChildren(form);
+    }));
 }
 
 async function init() {
