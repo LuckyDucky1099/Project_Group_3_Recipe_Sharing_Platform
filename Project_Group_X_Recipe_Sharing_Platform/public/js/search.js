@@ -1,4 +1,4 @@
-// Brenden Cabrera - Phase 1: search page behavior.
+
 import { el, formatTime, mealClass, getJson } from './common.js';
 
 const form = document.getElementById('search-form');
@@ -7,7 +7,25 @@ const mealTypeBox = document.getElementById('meal-types');
 const statusEl = document.getElementById('status');
 const resultsEl = document.getElementById('results');
 
-let requestCounter = 0; // lets us ignore out-of-order responses
+const defaultCuisines = [
+  'American',
+  'Italian',
+  'Mexican',
+  'Asian',
+  'Mediterranean',
+  'Indian',
+  'Other'
+];
+
+const defaultMealTypes = [
+  'Breakfast',
+  'Lunch',
+  'Dinner',
+  'Dessert',
+  'Snack'
+];
+
+let requestCounter = 0;
 
 function selectedMealType() {
   const checked = form.querySelector('input[name="mealType"]:checked');
@@ -16,13 +34,18 @@ function selectedMealType() {
 
 function currentParams() {
   const params = new URLSearchParams();
+
   const values = {
-    q: form.q.value.trim(),
-    ingredient: form.ingredient.value.trim(),
+    q: form.elements.namedItem('q').value.trim(),
+    ingredient: form.elements.namedItem('ingredient').value.trim(),
     cuisine: cuisineSelect.value,
-    mealType: selectedMealType(),
+    mealType: selectedMealType()
   };
-  for (const [k, v] of Object.entries(values)) if (v) params.set(k, v);
+
+  for (const [key, value] of Object.entries(values)) {
+    if (value) params.set(key, value);
+  }
+
   return params;
 }
 
@@ -33,70 +56,210 @@ function setStatus(message, isError = false) {
 
 function renderCard(recipe) {
   const tags = (recipe.dietary_tags || []).join(' · ');
-  return el('a', { class: 'card', href: `/recipe.html?id=${encodeURIComponent(recipe.id)}` },
-    el('div', { class: `thumb ${mealClass(recipe.meal_type)}`, 'aria-hidden': 'true' }, recipe.cuisine),
-    el('div', { class: 'card-body' },
+
+  return el(
+    'a',
+    {
+      class: 'card',
+      href: `/recipe.html?id=${encodeURIComponent(recipe.id)}`
+    },
+    el(
+      'div',
+      {
+        class: `thumb ${mealClass(recipe.meal_type)}`,
+        'aria-hidden': 'true'
+      },
+      recipe.cuisine || ''
+    ),
+    el(
+      'div',
+      { class: 'card-body' },
       el('h2', {}, recipe.title),
-      el('p', {}, recipe.description),
-      el('div', { class: 'meta' },
-        el('span', {}, recipe.meal_type),
+      el('p', {}, recipe.description || ''),
+      el(
+        'div',
+        { class: 'meta' },
+        el('span', {}, recipe.meal_type || ''),
         el('span', {}, formatTime(recipe.cook_time_minutes)),
-        el('span', {}, recipe.difficulty)),
-      tags ? el('div', { class: 'meta' }, tags) : null));
+        el('span', {}, recipe.difficulty || '')
+      ),
+      tags ? el('div', { class: 'meta' }, tags) : null
+    )
+  );
 }
 
 async function runSearch() {
   const params = currentParams();
   const qs = params.toString();
-  history.replaceState(null, '', qs ? `?${qs}` : location.pathname); // shareable / back-button friendly
+
+  history.replaceState(
+    null,
+    '',
+    qs ? `?${qs}` : location.pathname
+  );
 
   const thisRequest = ++requestCounter;
-  setStatus('Searching…');
+
+  setStatus('Searching...');
+
   try {
-    const data = await getJson(`/api/search${qs ? `?${qs}` : ''}`);
-    if (thisRequest !== requestCounter) return; // a newer search already started
-    resultsEl.replaceChildren(...data.results.map(renderCard));
-    if (data.count === 0) setStatus('No recipes match your search. Try fewer filters or a different keyword.');
-    else setStatus(`${data.count} recipe${data.count === 1 ? '' : 's'} found`);
-  } catch (err) {
+    const data = await getJson(
+      `/api/search${qs ? `?${qs}` : ''}`
+    );
+
     if (thisRequest !== requestCounter) return;
+
+    resultsEl.replaceChildren(
+      ...data.results.map(renderCard)
+    );
+
+    if (data.count === 0) {
+      setStatus(
+        'No recipes match your search. Try fewer filters or a different keyword.'
+      );
+    } else {
+      setStatus(
+        `${data.count} recipe${data.count === 1 ? '' : 's'} found`
+      );
+    }
+  } catch (error) {
+    if (thisRequest !== requestCounter) return;
+
     resultsEl.replaceChildren();
-    setStatus('Could not load recipes. Please check your connection and try again.', true);
+
+    setStatus(
+      'Could not load recipes. The database may not be connected yet.',
+      true
+    );
   }
 }
 
-function mealChip(value, label, checked) {
-  return el('label', { class: 'chip' },
-    el('input', { type: 'radio', name: 'mealType', value, checked }),
-    el('span', {}, label));
+function mealChip(value, label, checked = false) {
+  return el(
+    'label',
+    { class: 'chip' },
+    el('input', {
+      type: 'radio',
+      name: 'mealType',
+      value,
+      checked
+    }),
+    el('span', {}, label)
+  );
+}
+
+function uniqueOptions(defaults, databaseOptions) {
+  const options = [...defaults];
+
+  for (const option of databaseOptions) {
+    if (
+      typeof option === 'string' &&
+      option.trim() &&
+      !options.some(
+        existing =>
+          existing.toLowerCase() === option.toLowerCase()
+      )
+    ) {
+      options.push(option);
+    }
+  }
+
+  return options;
+}
+
+function populateFilters(cuisines, mealTypes, initial) {
+  const selectedCuisine = initial.get('cuisine') || '';
+  const selectedMeal = initial.get('mealType') || '';
+
+  const allCuisines = uniqueOptions(
+    defaultCuisines,
+    cuisines
+  );
+
+  const allMealTypes = uniqueOptions(
+    defaultMealTypes,
+    mealTypes
+  );
+
+  cuisineSelect.replaceChildren(
+    el('option', { value: '' }, 'Any cuisine'),
+    ...allCuisines.map(
+      cuisine =>
+        el('option', { value: cuisine }, cuisine)
+    )
+  );
+
+  const matchingCuisine = allCuisines.find(
+    cuisine =>
+      cuisine.toLowerCase() === selectedCuisine.toLowerCase()
+  );
+
+  cuisineSelect.value = matchingCuisine || '';
+
+  const matchingMeal = allMealTypes.find(
+    meal =>
+      meal.toLowerCase() === selectedMeal.toLowerCase()
+  );
+
+  mealTypeBox.replaceChildren(
+    mealChip('', 'Any', !matchingMeal),
+    ...allMealTypes.map(
+      meal => mealChip(
+        meal,
+        meal,
+        meal === matchingMeal
+      )
+    )
+  );
 }
 
 async function init() {
   const initial = new URLSearchParams(location.search);
-  form.q.value = initial.get('q') || '';
-  form.ingredient.value = initial.get('ingredient') || '';
 
-  try {
-    const filters = await getJson('/api/search/filters');
-    cuisineSelect.append(...filters.cuisines.map((c) => el('option', { value: c }, c)));
-    cuisineSelect.value = initial.get('cuisine') || '';
-    const wanted = (initial.get('mealType') || '').toLowerCase();
-    mealTypeBox.replaceChildren(
-      mealChip('', 'Any', !wanted),
-      ...filters.mealTypes.map((m) => mealChip(m, m, m.toLowerCase() === wanted)));
-  } catch {
-    mealTypeBox.replaceChildren(mealChip('', 'Any', true)); // search still works without filter options
-  }
+  form.elements.namedItem('q').value =
+    initial.get('q') || '';
 
-  form.addEventListener('submit', (e) => { e.preventDefault(); runSearch(); });
+  form.elements.namedItem('ingredient').value =
+    initial.get('ingredient') || '';
+
+  // Show the filters immediately, even without a database.
+  populateFilters([], [], initial);
+
+  form.addEventListener('submit', event => {
+    event.preventDefault();
+    runSearch();
+  });
+
   cuisineSelect.addEventListener('change', runSearch);
   mealTypeBox.addEventListener('change', runSearch);
-  form.addEventListener('reset', () => setTimeout(() => {
-    // reset only restores initial values; re-select the "Any" chip explicitly
-    const any = mealTypeBox.querySelector('input[value=""]');
-    if (any) any.checked = true;
-    runSearch();
-  }, 0));
+
+  form.addEventListener('reset', () => {
+    setTimeout(() => {
+      const any = mealTypeBox.querySelector(
+        'input[name="mealType"][value=""]'
+      );
+
+      if (any) any.checked = true;
+
+      runSearch();
+    }, 0);
+  });
+
+  // If the backend works, include any additional filter options.
+  try {
+    const filters = await getJson('/api/search/filters');
+
+    populateFilters(
+      Array.isArray(filters.cuisines) ? filters.cuisines : [],
+      Array.isArray(filters.mealTypes) ? filters.mealTypes : [],
+      new URLSearchParams(currentParams())
+    );
+  } catch (error) {
+    // Keep the default filters visible.
+    console.warn(
+      'Database filters unavailable. Using default filter options.'
+    );
+  }
 
   runSearch();
 }

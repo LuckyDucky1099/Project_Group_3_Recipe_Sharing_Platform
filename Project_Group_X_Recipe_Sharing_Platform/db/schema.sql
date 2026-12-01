@@ -45,3 +45,29 @@ CREATE INDEX IF NOT EXISTS idx_recipes_title_lower ON recipes (LOWER(title));
 CREATE INDEX IF NOT EXISTS idx_recipes_cuisine     ON recipes (LOWER(cuisine));
 CREATE INDEX IF NOT EXISTS idx_recipes_meal_type   ON recipes (LOWER(meal_type));
 CREATE INDEX IF NOT EXISTS idx_ingredients_recipe  ON recipe_ingredients (recipe_id);
+
+
+-- Phase 2: Ratings, Comments, and Saved Recipes
+CREATE TABLE IF NOT EXISTS recipe_ratings (
+  id         SERIAL PRIMARY KEY,
+  recipe_id  INT NOT NULL REFERENCES recipes(id) ON DELETE CASCADE,
+  user_id    INT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  rating     INT NOT NULL CHECK (rating BETWEEN 1 AND 5),
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  UNIQUE (recipe_id, user_id)
+);
+
+CREATE TABLE IF NOT EXISTS recipe_comments (
+  id         SERIAL PRIMARY KEY,
+  recipe_id  INT NOT NULL REFERENCES recipes(id) ON DELETE CASCADE,
+  user_id    INT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  body       TEXT NOT NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE TABLE IF NOT EXISTS saved_recipes (
+  user_id    INT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  recipe_id  INT NOT NULL REFERENCES recipes(id) ON DELETE CASCADE,
+  saved_at   TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  PRIMARY KEY (user_id, recipe_id)
+);
